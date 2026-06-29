@@ -109,4 +109,9 @@ export const PLATFORMS = [
   { id: 'reddit', label: 'Reddit', color: '#FF4500' },
   { id: 'instagram', label: 'Instagram', color: '#E4405F' },
   { id: 'linkedin', label: 'LinkedIn', color: '#0A66C2' },
+  { id: 'nairaland', label: 'Nairaland', color: '#008000' },
+  { id: 'facebook', label: 'Facebook', color: '#1877F2' },
+  { id: 'tiktok', label: 'TikTok', color: '#FE2C55' },
 ]
+
+export const CRAWL_PLATFORMS = PLATFORMS.filter((p) => p.id !== 'linkedin')

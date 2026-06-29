@@ -81,6 +81,9 @@ export function useDerivedData() {
     reddit: '#FF4500',
     instagram: '#E4405F',
     linkedin: '#0A66C2',
+    nairaland: '#008000',
+    facebook: '#1877F2',
+    tiktok: '#FE2C55',
   }
 
   return {
