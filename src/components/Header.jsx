@@ -13,13 +13,23 @@ export default function Header() {
             <h1 className="text-xl font-bold text-white">Social Listening Dashboard</h1>
           </div>
           <div className="flex items-center gap-4">
-            <input
-              type="password"
-              placeholder="Groq API Key (free)"
-              value={state.apiKey}
-              onChange={(e) => setApiKey(e.target.value)}
-              className="text-sm bg-gray-800 border border-gray-700 rounded-lg px-3 py-1.5 w-56 text-gray-300 placeholder-gray-500 focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
-            />
+            <div className="flex items-center gap-2">
+              <input
+                type="password"
+                placeholder="Your Groq API Key"
+                value={state.apiKey}
+                onChange={(e) => setApiKey(e.target.value)}
+                className="text-sm bg-gray-800 border border-gray-700 rounded-lg px-3 py-1.5 w-48 text-gray-300 placeholder-gray-500 focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
+              />
+              <a
+                href="https://console.groq.com/keys"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs text-brand-400 hover:text-brand-300 shrink-0"
+              >
+                Get free key
+              </a>
+            </div>
           </div>
         </div>
         <div className="flex gap-4 text-sm">
