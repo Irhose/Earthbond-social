@@ -3,6 +3,8 @@ import { useStore } from '../hooks/useSessionStore'
 import { analyzeWithClaude, PLATFORMS, CRAWL_PLATFORMS } from '../services/claudeService'
 import { crawlPlatforms } from '../services/crawlService'
 
+const ACCESSIBLE = ['reddit', 'nairaland']
+
 const TABS = [
   { id: 'paste', label: 'Paste' },
   { id: 'crawl', label: 'Crawl' },
@@ -16,7 +18,7 @@ export default function ContentIngestionPanel() {
   const [selectedPlatforms, setSelectedPlatforms] = useState(['reddit', 'nairaland'])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [crawlProgress, setCrawlProgress] = useState('')
+  const [crawlLog, setCrawlLog] = useState([])
 
   const togglePlatform = (id) => {
     setSelectedPlatforms((prev) =>
@@ -64,28 +66,51 @@ export default function ContentIngestionPanel() {
 
     setLoading(true)
     setError('')
-    setCrawlProgress('Searching platforms...')
+    setCrawlLog([])
+    const log = []
+
+    for (const pid of selectedPlatforms) {
+      const pf = CRAWL_PLATFORMS.find((p) => p.id === pid)
+      log.push({ platform: pid, label: pf?.label || pid, status: 'searching', message: '' })
+      setCrawlLog([...log])
+    }
+
+    const allRawMentions = []
+
+    for (const [idx, pid] of selectedPlatforms.entries()) {
+      try {
+        const posts = await crawlPlatforms([pid], state.brandKeywords, state.apiKey)
+        allRawMentions.push(...posts)
+        log[idx] = { ...log[idx], status: 'success', message: `${posts.length} mentions found` }
+      } catch (err) {
+        log[idx] = { ...log[idx], status: 'fail', message: err.message }
+      }
+      setCrawlLog([...log])
+    }
+
+    if (allRawMentions.length === 0) {
+      setError('No results from any selected platform. See per-platform errors above.')
+      setLoading(false)
+      return
+    }
 
     try {
-      const rawMentions = await crawlPlatforms(selectedPlatforms, state.brandKeywords, state.apiKey)
-      if (rawMentions.length === 0) {
-        setError('No mentions found. Try different keywords or platforms.')
-        setLoading(false)
-        setCrawlProgress('')
-        return
-      }
+      log.push({ platform: null, label: 'AI Analysis', status: 'searching', message: '' })
+      setCrawlLog([...log])
+      setError('')
 
-      setCrawlProgress(`Found ${rawMentions.length} mentions. Analyzing with AI...`)
-      const results = await analyzeWithClaude(rawMentions, state.brandKeywords, state.apiKey)
+      const results = await analyzeWithClaude(allRawMentions, state.brandKeywords, state.apiKey)
       const analyzed = results.map((r) => {
-        const original = rawMentions.find((m) => m.text === r.text)
+        const original = allRawMentions.find((m) => m.text === r.text)
         return { ...r, platform: original?.platform || 'reddit' }
       })
       addMentions(analyzed)
-      setCrawlProgress(`Added ${analyzed.length} analyzed mentions.`)
-      setTimeout(() => setCrawlProgress(''), 3000)
+      log[log.length - 1] = { platform: null, label: 'AI Analysis', status: 'success', message: `${analyzed.length} mentions analyzed` }
+      setCrawlLog([...log])
     } catch (err) {
-      setError(err.message)
+      const lastIdx = log.length - 1
+      log[lastIdx] = { ...log[lastIdx], status: 'fail', message: err.message }
+      setCrawlLog([...log])
     } finally {
       setLoading(false)
     }
@@ -141,13 +166,12 @@ export default function ContentIngestionPanel() {
         {tab === 'crawl' && (
           <div className="space-y-3">
             <p className="text-xs text-gray-400">
-              Search platforms for conversations matching your brand keywords.
-              <br />
-              <span className="text-gray-500">Reddit uses the live API. Others generate realistic simulated results.</span>
+              Search real platforms for conversations about your brand keywords.
             </p>
             <div className="flex flex-wrap gap-2">
               {CRAWL_PLATFORMS.map((p) => {
                 const selected = selectedPlatforms.includes(p.id)
+                const accessible = ACCESSIBLE.includes(p.id)
                 return (
                   <button
                     key={p.id}
@@ -164,17 +188,38 @@ export default function ContentIngestionPanel() {
                 )
               })}
             </div>
-            {state.apiKey && (
-              <p className="text-xs text-gray-500">
-                X/Twitter will use real API if Bearer token is provided in header.
+
+            {crawlLog.length > 0 && (
+              <div className="space-y-1.5 bg-gray-900 rounded-lg p-3 max-h-48 overflow-y-auto">
+                {crawlLog.map((entry, i) => (
+                  <div key={i} className="flex items-start gap-2 text-xs">
+                    {entry.status === 'searching' && <span className="w-3 h-3 mt-0.5 border-2 border-gray-500 border-t-brand-400 rounded-full animate-spin shrink-0" />}
+                    {entry.status === 'success' && <span className="text-green-400 mt-0.5 shrink-0">&#x2713;</span>}
+                    {entry.status === 'fail' && <span className="text-red-400 mt-0.5 shrink-0">&#x2717;</span>}
+                    <div className="flex-1 min-w-0">
+                      <span className="text-gray-300 font-medium">{entry.label}</span>
+                      {entry.message && (
+                        <p className={`text-xs mt-0.5 ${entry.status === 'fail' ? 'text-red-400' : 'text-gray-500'} break-words`}>
+                          {entry.message}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {selectedPlatforms.some((p) => !ACCESSIBLE.includes(p)) && (
+              <p className="text-xs text-yellow-500">
+                Instagram, Facebook, and TikTok require server-side API access and will fail.
+                Use the Paste tab to manually submit posts from these platforms.
               </p>
             )}
           </div>
         )}
 
-        {error && <p className="text-xs text-red-400">{error}</p>}
-        {crawlProgress && !loading && (
-          <p className="text-xs text-green-400">{crawlProgress}</p>
+        {error && !crawlLog.some((e) => e.status === 'fail') && (
+          <p className="text-xs text-red-400">{error}</p>
         )}
 
         <button
